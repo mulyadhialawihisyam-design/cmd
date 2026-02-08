@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <title>CMD - Mulya Corporation</title>
+    <style>
+        :root {
+            --glow-color: #00ff41;
+            --bg-color: #0c0c0c;
+        }
+        body { 
+            background-color: var(--bg-color); 
+            color: var(--glow-color); 
+            font-family: 'Consolas', 'Lucida Console', monospace; 
+            margin: 0; 
+            padding: 20px; 
+            font-size: 15px;
+            overflow-x: hidden;
+        }
+        #terminal { max-width: 1000px; margin: auto; }
+        
+        /* Header Windows Style */
+        #header { margin-bottom: 20px; white-space: pre-wrap; }
+        
+        /* Output area dengan efek scanline tipis */
+        #output { 
+            white-space: pre-wrap; 
+            margin-bottom: 10px; 
+            text-shadow: 0 0 5px rgba(0, 255, 65, 0.5);
+        }
+
+        /* Input Area */
+        .input-line { display: flex; align-items: center; }
+        .prompt { color: var(--glow-color); margin-right: 8px; font-weight: bold; }
+        
+        input { 
+            background: transparent; 
+            border: none; 
+            color: var(--glow-color); 
+            font-family: inherit; 
+            font-size: 16px; 
+            outline: none; 
+            flex: 1; 
+            caret-color: var(--glow-color); /* Kursor berkedip khas CMD */
+        }
+
+        /* Styling Tabel agar lebih Futuristik */
+        .table-res { 
+            color: #fff; 
+            border-left: 2px solid var(--glow-color); 
+            padding-left: 15px; 
+            margin: 10px 0;
+            background: rgba(0, 255, 65, 0.05);
+        }
+        .highlight { color: #00dbff; font-weight: bold; }
+        .loading { color: #ffae00; animation: blink 1s infinite; }
+
+        @keyframes blink { 50% { opacity: 0; } }
+    </style>
+</head>
+<body>
+
+<div id="terminal">
+    <div id="header">Microsoft Windows [Version 10.0.19045.6466]
+(c) Mulya Corporation. All rights reserved.
+
+C:\RObo>_ (System Monitoring Active)
+--------------------------------------------------</div>
+    
+    <div id="output"></div>
+
+    <div class="input-line">
+        <span class="prompt">C:\RObo></span>
+        <input type="text" id="cmdInput" autofocus autocomplete="off">
+    </div>
+</div>
+
+<script>
+    // MASUKKAN URL APPS SCRIPT KAMU DI SINI
+    const API_URL = "https://script.google.com/macros/s/AKfycbxCZ_n0bOQgpqIBH0aiM3Bm9nP1S2-s2qpre6yTZfPngYyaEFUy189PY6HVZDaLfJrRew/exec"; 
+    
+    const output = document.getElementById('output');
+    const input = document.getElementById('cmdInput');
+
+    function print(text, cls = "") {
+        const div = document.createElement('div');
+        div.className = cls;
+        div.innerText = text;
+        output.appendChild(div);
+        // Auto scroll ke bawah
+        window.scrollTo(0, document.body.scrollHeight);
+    }
+
+    async function fetchSystemData() {
+        print("Connecting to Mulya Corp Database...", "loading");
+        try {
+            const res = await fetch(API_URL);
+            return await res.json();
+        } catch (e) {
+            print("ACCESS DENIED: Gagal sinkronisasi data.", "highlight");
+            return null;
+        }
+    }
+
+    input.addEventListener('keydown', async (e) => {
+        if (e.key === 'Enter') {
+            const val = input.value.trim().toLowerCase();
+            print(`C:\\RObo>${val}`);
+            input.value = '';
+
+            // Fitur Clear tidak perlu fetch data
+            if (val === '@clear' || val === 'cls') {
+                output.innerText = "";
+                return;
+            }
+
+            const data = await fetchSystemData();
+            if(!data) return;
+
+            switch(val) {
+                case '@profil':
+                    const p = data.profil;
+                    print(`\n[ CORPORATE FINANCIAL REPORT ]`);
+                    print(`> MODAL AWAL : Rp ${p.modal_awal.toLocaleString()}`);
+                    print(`> TOTAL ASET : Rp ${p.asset.toLocaleString()}`);
+                    print(`> SISA MODAL : Rp ${p.sisa_modal.toLocaleString()}`, "highlight");
+                    print(`------------------------------------------`);
+                    break;
+
+                case '@margin':
+                    print(`\n[ PROFIT ANALYSIS ]`);
+                    print(`> LABA KOTOR  : Rp ${data.profil.margin.laba_kotor.toLocaleString()}`);
+                    print(`> LABA BERSIH : Rp ${data.profil.margin.laba_bersih.toLocaleString()}`, "highlight");
+                    break;
+
+                case '@master':
+                    print(`\n[ INVENTORY STOCK LIST ]`, "highlight");
+                    let tMaster = `\n${"ITEM NAME".padEnd(25)} | STOK | PRICE\n${"=".repeat(45)}\n`;
+                    data.master_produk.forEach(item => {
+                        let n = item.nama_barang || "Unknown";
+                        tMaster += `${n.substring(0,24).padEnd(25)} | ${String(item.stock_available).padEnd(4)} | Rp ${Number(item.harga_jual_pasar).toLocaleString()}\n`;
+                    });
+                    print(tMaster, "table-res");
+                    break;
+
+                case '@dashboard':
+                    print(`\n[ TRANSACTION LOGS ]`, "highlight");
+                    let tDash = `\n${"DATE".padEnd(12)} | ${"ITEM".padEnd(15)} | TOTAL\n${"=".repeat(45)}\n`;
+                    data.penjualan.slice(-10).forEach(s => { // Tampilkan 10 transaksi terakhir
+                        let d = new Date(s.tanggal).toLocaleDateString('id-ID');
+                        tDash += `${d.padEnd(12)} | ${String(s.nama_barang).substring(0,14).padEnd(15)} | Rp ${Number(s.total_harga_jual).toLocaleString()}\n`;
+                    });
+                    print(tDash, "table-res");
+                    break;
+
+                case '@bot':
+                case 'help':
+                    print(`\nAVAILABLE COMMANDS:
+@profil    : Cek saldo dan aset perusahaan
+@margin    : Cek rincian laba
+@master    : Cek stok gudang
+@dashboard : Cek 10 riwayat transaksi terakhir
+@clear/cls : Bersihkan layar terminal\n`);
+                    break;
+
+                default:
+                    print(`'${val}' is not recognized as an internal or external command.`, "highlight");
+            }
+        }
+    });
+</script>
+</body>
+</html>
