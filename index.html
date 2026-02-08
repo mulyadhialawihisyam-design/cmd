@@ -1,9 +1,9 @@
-
 <!DOCTYPE html>
 <html lang="id">
 <head>
     <meta charset="UTF-8">
     <title>CMD - Mulya Corporation</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <style>
         :root {
             --glow-color: #00ff41;
@@ -13,48 +13,81 @@
             background-color: var(--bg-color); 
             color: var(--glow-color); 
             font-family: 'Consolas', 'Lucida Console', monospace; 
-            margin: 0; 
-            padding: 20px; 
-            font-size: 15px;
+            margin: 0; padding: 20px; font-size: 15px;
             overflow-x: hidden;
         }
         #terminal { max-width: 1000px; margin: auto; }
-        
-        /* Header Windows Style */
         #header { margin-bottom: 20px; white-space: pre-wrap; }
-        
-        /* Output area dengan efek scanline tipis */
         #output { 
             white-space: pre-wrap; 
             margin-bottom: 10px; 
             text-shadow: 0 0 5px rgba(0, 255, 65, 0.5);
         }
-
-        /* Input Area */
         .input-line { display: flex; align-items: center; }
         .prompt { color: var(--glow-color); margin-right: 8px; font-weight: bold; }
-        
         input { 
-            background: transparent; 
-            border: none; 
-            color: var(--glow-color); 
-            font-family: inherit; 
-            font-size: 16px; 
-            outline: none; 
-            flex: 1; 
-            caret-color: var(--glow-color); /* Kursor berkedip khas CMD */
+            background: transparent; border: none; color: var(--glow-color); 
+            font-family: inherit; font-size: 16px; outline: none; flex: 1; 
+            caret-color: var(--glow-color);
+        }
+        
+        /* Dashboard Styling with Running Glow Border */
+        #chartWrapper {
+            display: none;
+            flex-wrap: wrap;
+            gap: 20px;
+            margin: 20px 0;
+            padding: 5px; /* Space for the animated border */
+            position: relative;
+            background: #000;
+            overflow: hidden;
+            border-radius: 8px;
         }
 
-        /* Styling Tabel agar lebih Futuristik */
+        /* Efek Cahaya Berjalan di Border */
+        #chartWrapper::before {
+            content: '';
+            position: absolute;
+            width: 150%;
+            height: 150%;
+            background: conic-gradient(transparent, transparent, transparent, var(--glow-color));
+            animation: rotateGlow 4s linear infinite;
+            top: -25%;
+            left: -25%;
+        }
+
+        #chartWrapper::after {
+            content: '';
+            position: absolute;
+            inset: 3px; /* Ketebalan border */
+            background: var(--bg-color);
+            border-radius: 5px;
+            z-index: 0;
+        }
+
+        .chart-box {
+            flex: 1;
+            min-width: 300px;
+            background: rgba(0,0,0,0.8);
+            padding: 15px;
+            z-index: 1;
+            border: 1px solid rgba(0, 255, 65, 0.1);
+        }
+
+        @keyframes rotateGlow {
+            100% { transform: rotate(360deg); }
+        }
+
         .table-res { 
-            color: #fff; 
-            border-left: 2px solid var(--glow-color); 
-            padding-left: 15px; 
-            margin: 10px 0;
+            color: #fff; border-left: 2px solid var(--glow-color); 
+            padding-left: 15px; margin: 10px 0;
             background: rgba(0, 255, 65, 0.05);
         }
         .highlight { color: #00dbff; font-weight: bold; }
+        
+        /* Loading States */
         .loading { color: #ffae00; animation: blink 1s infinite; }
+        .success-load { color: var(--glow-color); animation: none; } /* Matikan kedip */
 
         @keyframes blink { 50% { opacity: 0; } }
     </style>
@@ -70,6 +103,17 @@ C:\RObo>_ (System Monitoring Active)
     
     <div id="output"></div>
 
+    <div id="chartWrapper">
+        <div class="chart-box">
+            <h4 style="text-align:center;margin:5px;color:var(--glow-color)">SALES TREND</h4>
+            <canvas id="lineChart"></canvas>
+        </div>
+        <div class="chart-box">
+            <h4 style="text-align:center;margin:5px;color:var(--glow-color)">PAYMENT METHODS</h4>
+            <canvas id="doughnutChart"></canvas>
+        </div>
+    </div>
+
     <div class="input-line">
         <span class="prompt">C:\RObo></span>
         <input type="text" id="cmdInput" autofocus autocomplete="off">
@@ -77,28 +121,33 @@ C:\RObo>_ (System Monitoring Active)
 </div>
 
 <script>
-    // MASUKKAN URL APPS SCRIPT KAMU DI SINI
     const API_URL = "https://script.google.com/macros/s/AKfycbxCZ_n0bOQgpqIBH0aiM3Bm9nP1S2-s2qpre6yTZfPngYyaEFUy189PY6HVZDaLfJrRew/exec"; 
-    
     const output = document.getElementById('output');
     const input = document.getElementById('cmdInput');
+    const chartWrapper = document.getElementById('chartWrapper');
+    let activeCharts = [];
 
     function print(text, cls = "") {
         const div = document.createElement('div');
         div.className = cls;
         div.innerText = text;
         output.appendChild(div);
-        // Auto scroll ke bawah
         window.scrollTo(0, document.body.scrollHeight);
+        return div; // Return element to modify later
     }
 
     async function fetchSystemData() {
-        print("Connecting to Mulya Corp Database...", "loading");
+        const loadingMsg = print("Connecting to Mulya Corp Database...", "loading");
         try {
             const res = await fetch(API_URL);
-            return await res.json();
+            const data = await res.json();
+            // Ubah status jadi tidak berkedip setelah sukses
+            loadingMsg.innerText = "Connection Established. Data Synchronized.";
+            loadingMsg.className = "success-load"; 
+            return data;
         } catch (e) {
-            print("ACCESS DENIED: Gagal sinkronisasi data.", "highlight");
+            loadingMsg.innerText = "ACCESS DENIED: Gagal sinkronisasi data.";
+            loadingMsg.className = "highlight";
             return null;
         }
     }
@@ -109,9 +158,9 @@ C:\RObo>_ (System Monitoring Active)
             print(`C:\\RObo>${val}`);
             input.value = '';
 
-            // Fitur Clear tidak perlu fetch data
             if (val === '@clear' || val === 'cls') {
                 output.innerText = "";
+                chartWrapper.style.display = 'none';
                 return;
             }
 
@@ -125,7 +174,16 @@ C:\RObo>_ (System Monitoring Active)
                     print(`> MODAL AWAL : Rp ${p.modal_awal.toLocaleString()}`);
                     print(`> TOTAL ASET : Rp ${p.asset.toLocaleString()}`);
                     print(`> SISA MODAL : Rp ${p.sisa_modal.toLocaleString()}`, "highlight");
-                    print(`------------------------------------------`);
+                    break;
+
+                case '@transaksi':
+                    const pay = data.profil.pembayaran;
+                    print(`\n[ PAYMENT METHOD ANALYSIS ]`, "highlight");
+                    print(`> CASH         : Rp ${Number(pay.cash).toLocaleString()}`);
+                    print(`> DEBIT        : Rp ${Number(pay.debit).toLocaleString()}`);
+                    print(`> HUTANG       : Rp ${Number(pay.hutang).toLocaleString()}`);
+                    const totalPay = Number(pay.cash) + Number(pay.debit) + Number(pay.hutang);
+                    print(`> TOTAL OMSET  : Rp ${totalPay.toLocaleString()}`, "highlight");
                     break;
 
                 case '@margin':
@@ -147,36 +205,71 @@ C:\RObo>_ (System Monitoring Active)
                 case '@dashboard':
                     print(`\n[ TRANSACTION LOGS ]`, "highlight");
                     let tDash = `\n${"DATE".padEnd(12)} | ${"ITEM".padEnd(15)} | TOTAL\n${"=".repeat(45)}\n`;
-                    data.penjualan.slice(-10).forEach(s => { // Tampilkan 10 transaksi terakhir
+                    data.penjualan.slice(-10).forEach(s => {
                         let d = new Date(s.tanggal).toLocaleDateString('id-ID');
                         tDash += `${d.padEnd(12)} | ${String(s.nama_barang).substring(0,14).padEnd(15)} | Rp ${Number(s.total_harga_jual).toLocaleString()}\n`;
                     });
                     print(tDash, "table-res");
                     break;
-               case '@transaksi':
-   		 const pay = data.profil.pembayaran;
-  		  print(`\n[ PAYMENT METHOD ANALYSIS ]`, "highlight");
-  		  print(`> CASH         : Rp ${Number(pay.cash).toLocaleString()}`);
-  		  print(`> DEBIT        : Rp ${Number(pay.debit).toLocaleString()}`);
- 		   print(`> HUTANG       : Rp ${Number(pay.hutang).toLocaleString()}`, "highlight");
- 		   print(`------------------------------------------`);
-    const totalPay = Number(pay.cash) + Number(pay.debit) + Number(pay.hutang);
-    print(`> TOTAL OMSET  : Rp ${totalPay.toLocaleString()}`);
-    break;
+
+                case '@chart':
+                    chartWrapper.style.display = 'flex';
+                    activeCharts.forEach(c => c.destroy());
+                    activeCharts = [];
+
+                    const salesMap = {};
+                    data.penjualan.forEach(s => {
+                        let tgl = new Date(s.tanggal).toLocaleDateString('id-ID');
+                        salesMap[tgl] = (salesMap[tgl] || 0) + Number(s.total_harga_jual);
+                    });
+
+                    activeCharts.push(new Chart(document.getElementById('lineChart'), {
+                        type: 'line',
+                        data: {
+                            labels: Object.keys(salesMap),
+                            datasets: [{
+                                label: 'Omset (Rp)',
+                                data: Object.values(salesMap),
+                                borderColor: '#00ff41',
+                                backgroundColor: 'rgba(0, 255, 65, 0.1)',
+                                borderWidth: 2, tension: 0.3, fill: true
+                            }]
+                        },
+                        options: { 
+                            scales: { 
+                                x: { ticks: { color: '#00ff41' } }, 
+                                y: { ticks: { color: '#00ff41' } } 
+                            },
+                            plugins: { legend: { display: false } }
+                        }
+                    }));
+
+                    const py = data.profil.pembayaran;
+                    activeCharts.push(new Chart(document.getElementById('doughnutChart'), {
+                        type: 'doughnut',
+                        data: {
+                            labels: ['Cash', 'Debit', 'Hutang'],
+                            datasets: [{
+                                data: [py.cash, py.debit, py.hutang],
+                                backgroundColor: ['#00ff41', '#00dbff', '#ff3e3e'],
+                                borderWidth: 0
+                            }]
+                        },
+                        options: {
+                            plugins: { legend: { labels: { color: '#00ff41', font: { family: 'Consolas' } } } }
+                        }
+                    }));
+                    print("Visual analytics rendered with secure connection.");
+                    break;
 
                 case '@bot':
                 case 'help':
                     print(`\nAVAILABLE COMMANDS:
-@profil    : Cek saldo dan aset perusahaan
-@margin    : Cek rincian laba
-@master    : Cek stok gudang
-@transaksi : Cek Metode pembayaran
-@dashboard : Cek 10 riwayat transaksi terakhir
-@clear/cls : Bersihkan layar terminal\n`);
+@profil, @margin, @transaksi, @chart, @master, @dashboard, @clear\n`);
                     break;
 
                 default:
-                    print(`'${val}' is not recognized as an internal or external command.`, "highlight");
+                    print(`'${val}' is unknown command.`, "highlight");
             }
         }
     });
