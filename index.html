@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="id">
 <head>
@@ -152,6 +153,16 @@ C:\RObo>_ (System Monitoring Active)
                     });
                     print(tDash, "table-res");
                     break;
+               case '@transaksi':
+   		 const pay = data.profil.pembayaran;
+  		  print(`\n[ PAYMENT METHOD ANALYSIS ]`, "highlight");
+  		  print(`> CASH         : Rp ${Number(pay.cash).toLocaleString()}`);
+  		  print(`> DEBIT        : Rp ${Number(pay.debit).toLocaleString()}`);
+ 		   print(`> HUTANG       : Rp ${Number(pay.hutang).toLocaleString()}`, "highlight");
+ 		   print(`------------------------------------------`);
+    const totalPay = Number(pay.cash) + Number(pay.debit) + Number(pay.hutang);
+    print(`> TOTAL OMSET  : Rp ${totalPay.toLocaleString()}`);
+    break;
 
                 case '@bot':
                 case 'help':
@@ -159,6 +170,7 @@ C:\RObo>_ (System Monitoring Active)
 @profil    : Cek saldo dan aset perusahaan
 @margin    : Cek rincian laba
 @master    : Cek stok gudang
+@transaksi : Cek Metode pembayaran
 @dashboard : Cek 10 riwayat transaksi terakhir
 @clear/cls : Bersihkan layar terminal\n`);
                     break;
