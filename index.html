@@ -154,13 +154,27 @@ C:\RObo>_ (System Monitoring Active)
 
     input.addEventListener('keydown', async (e) => {
         if (e.key === 'Enter') {
-            const val = input.value.trim().toLowerCase();
-            print(`C:\\RObo>${val}`);
+            const fullInput = input.value.trim();
+            const val = fullInput.toLowerCase();
+            print(`C:\\RObo>${fullInput}`);
             input.value = '';
 
             if (val === '@clear' || val === 'cls') {
                 output.innerText = "";
                 chartWrapper.style.display = 'none';
+                return;
+            }
+
+            // Command @calc logic
+            if (val.startsWith('@calc')) {
+                const expression = fullInput.substring(5).trim();
+                try {
+                    // Menggunakan Function sebagai sandbox sederhana untuk kalkulasi
+                    const result = new Function('return ' + expression)();
+                    print(`> RESULT: ${result}`, "highlight");
+                } catch (err) {
+                    print(`> ERROR: Invalid calculation format.`, "highlight");
+                }
                 return;
             }
 
@@ -264,8 +278,7 @@ C:\RObo>_ (System Monitoring Active)
 
                 case '@bot':
                 case 'help':
-                    print(`\nAVAILABLE COMMANDS:
-@profil, @margin, @transaksi, @chart, @master, @dashboard, @clear\n`);
+                    print(`\nAVAILABLE COMMANDS:\n@profil, @margin, @transaksi, @chart, @master, @dashboard, @calc, @clear\n`);
                     break;
 
                 default:
